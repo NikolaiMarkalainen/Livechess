@@ -2,7 +2,6 @@ import {
   type ISides,
   type IPieces,
   type Captures,
-  type boardPositions,
   Sides,
   Pieces,
   type BoardState,

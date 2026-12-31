@@ -2,7 +2,7 @@ import "./style.css";
 import { Pieces, type boardPositions, type BoardState, type IPieces, Sides, type ISides, DOMPiece } from "./types";
 import { drawChessBoard, drawChessPieces, getInitialBoardMap } from "./draw";
 import { movePieceAction, history } from "./movement";
-import { formatTime } from "./timer";
+import { formatTime, setTimers } from "./timer";
 import { showValidMoves } from "./simulate";
 
 const board = document.querySelector<HTMLDivElement>("#board")!;
@@ -174,6 +174,7 @@ const startGame = (side: ISides) => {
     gameView.style.display = "block";
     drawChessBoard(side);
     drawChessPieces();
+    setTimers(Number(timerDuration.value));
     playerTimer = formatTime(Number(timerDuration.value));
     opponentTimer = formatTime(Number(timerDuration.value));
     const playerDiv = document.querySelector("#player-div #timer") as HTMLDivElement;

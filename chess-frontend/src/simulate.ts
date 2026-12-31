@@ -9,14 +9,13 @@ export const showValidMoves = (selectedPiece: DOMPiece, boardState: BoardState[]
     case Pieces.Pawn: {
       const direction = selectedPiece.side === Sides.White ? 1 : -1;
       const startRow = selectedPiece.side === Sides.White ? 1 : 6;
-      const mvmnt: boardPositions = { row: row + direction, column: col };
-      if (!boardState[mvmnt.row][mvmnt.column]?.piece) {
-        moves.push(mvmnt);
-      }
-      if (row === startRow) {
-        const mvmnt: boardPositions = { row: row + 2 * direction, column: col };
-        if (!boardState[mvmnt.row][mvmnt.column]?.piece) {
-          moves.push(mvmnt);
+      // promotion replaces the pawn on the last row so there should be none, but stay on the board
+      if (row + direction < 0 || row + direction > 7) break;
+      if (!boardState[row + direction][col]?.piece) {
+        moves.push({ row: row + direction, column: col });
+        // two squares only when the first one is free too
+        if (row === startRow && !boardState[row + 2 * direction][col]?.piece) {
+          moves.push({ row: row + 2 * direction, column: col });
         }
       }
       // if enemy piece jumps two rows then we need to create rule for this
@@ -179,57 +178,38 @@ export const showValidMoves = (selectedPiece: DOMPiece, boardState: BoardState[]
           moves.push({ row: r, column: c });
         }
       }
+      const homeRow = selectedPiece.side === Sides.White ? 0 : 7;
       const kingHasMoved = history.some((m) => m.piece === Pieces.King && m.side === selectedPiece.side);
+      if (kingHasMoved || row !== homeRow || col !== 4) break;
+      if (isSquareUnderAttack(selectedPiece.pos, selectedPiece.side, boardState)) break;
 
-      if (kingHasMoved) break;
-      const rookKingside = selectedPiece.side === Sides.Black ? { row: 7, column: 6 } : { row: 0, column: 6 };
-      const rookQueenside = selectedPiece.side === Sides.Black ? { row: 7, column: 1 } : { row: 0, column: 1 };
-      const rookKingsideHasMoved = history.some(
-        (m) =>
-          m.piece === Pieces.Rook &&
-          m.side === selectedPiece.side &&
-          m.from.row === rookKingside.row &&
-          m.from.column === rookKingside.column
-      );
-
-      const rookQueensideHasMoved = history.some(
-        (m) =>
-          m.piece === Pieces.Rook &&
-          m.side === selectedPiece.side &&
-          m.from.row === rookQueenside.row &&
-          m.from.column === rookQueenside.column
-      );
-      if (!rookKingsideHasMoved) {
-        // castling allowed push the move
-        let collisions: boolean[] = [];
-        for (let i = 0; i < 3; i++) {
-          if (boardState[row][col + i] && boardState[row][col + i].piece) {
-            collisions.push(true);
-          }
-        }
-        if (!collisions.includes(true)) {
-          moves.push(rookKingside);
-        }
-      }
-
-      if (!rookQueensideHasMoved) {
-        let collisions: boolean[] = [];
-        for (let i = 1; i <= 3; i++) {
-          if (boardState[row][5] && boardState[row][5].piece) {
-            collisions.push(true);
-          }
-        }
-        if (!collisions.includes(true)) {
-          moves.push(rookQueenside);
-        }
+      const castlings = [
+        { rookColumn: 7, kingColumn: 6, between: [5, 6], kingPasses: 5 },
+        { rookColumn: 0, kingColumn: 2, between: [1, 2, 3], kingPasses: 3 },
+      ];
+      for (const { rookColumn, kingColumn, between, kingPasses } of castlings) {
+        const rook = boardState[homeRow][rookColumn];
+        if (rook?.piece !== Pieces.Rook || rook.side !== selectedPiece.side) continue;
+        // any move from or to the corner means the original rook is gone
+        const rookHasMoved = history.some((m) =>
+          [m.from, m.to].some((pos) => pos.row === homeRow && pos.column === rookColumn)
+        );
+        if (rookHasMoved) continue;
+        if (between.some((c) => boardState[homeRow][c]?.piece)) continue;
+        if (isSquareUnderAttack({ row: homeRow, column: kingPasses }, selectedPiece.side, boardState)) continue;
+        moves.push({ row: homeRow, column: kingColumn });
       }
       break;
-      // check kingside
     }
   }
   const pos = getKingSquare(selectedPiece.side, boardState);
   if (!pos) return [];
   return validateSimulatedMoves(pos!, selectedPiece, moves, boardState);
+};
+
+export const isInCheck = (side: ISides, boardState: BoardState[][]): boolean => {
+  const pos = getKingSquare(side, boardState);
+  return pos !== undefined && isSquareUnderAttack(pos, side, boardState);
 };
 
 const getKingSquare = (side: ISides, boardState: BoardState[][]): boardPositions | undefined => {
@@ -252,31 +232,19 @@ const validateSimulatedMoves = (
   moves: boardPositions[],
   boardState: BoardState[][]
 ) => {
-  const inChecks: boolean[] = [];
-  const validMoves: boardPositions[] = [];
-  moves.forEach((m) => {
+  return moves.filter((m) => {
     const newBoard = boardState.map((row) => row.map((cell) => ({ ...cell })));
-    const startPosition: boardPositions = { row: selectedPiece.pos.row, column: selectedPiece.pos.column };
-    const piece = newBoard[startPosition.row][startPosition.column];
-    newBoard[m.row][m.column] = { ...piece };
-    newBoard[startPosition.row][startPosition.column].piece = undefined;
-    newBoard[startPosition.row][startPosition.column].side = undefined;
+    const { row, column } = selectedPiece.pos;
+    // en passant: the captured pawn is beside the moving one, not on the target square
+    if (selectedPiece.piece === Pieces.Pawn && m.column !== column && !newBoard[m.row][m.column].piece) {
+      newBoard[row][m.column] = {};
+    }
+    newBoard[m.row][m.column] = newBoard[row][column];
+    newBoard[row][column] = {};
 
     const simulatedKingPos = selectedPiece.piece === Pieces.King ? m : kingPos;
-    // CASE OF CASTLING
-    if (Math.abs(selectedPiece.pos.column - m.column) > 2 && selectedPiece.piece === Pieces.King) {
-      if (inChecks.includes(true)) {
-        return [];
-      }
-    }
-    inChecks.push(isSquareUnderAttack(simulatedKingPos, selectedPiece.side, newBoard));
+    return !isSquareUnderAttack(simulatedKingPos, selectedPiece.side, newBoard);
   });
-  inChecks.forEach((r, i) => {
-    if (!r) {
-      validMoves.push(moves[i]);
-    }
-  });
-  return validMoves;
 };
 
 const isSquareUnderAttack = (pos: boardPositions, side: ISides, boardState: BoardState[][]): boolean => {

@@ -1,8 +1,14 @@
 import type { ISides } from "./types";
 
 let timerInterval: number | undefined;
-let blackTimeLeft: number = 0;
-let whiteTimeLeft: number = 0;
+const timeLeft: Record<ISides, number> = { white: 0, black: 0 };
+
+export const setTimers = (seconds: number) => {
+  timeLeft.white = seconds;
+  timeLeft.black = seconds;
+};
+
+export const stopTimer = () => clearInterval(timerInterval);
 
 export const formatTime = (totalSeconds: number): string => {
   const minutes = Math.floor(totalSeconds / 60);
@@ -16,42 +22,20 @@ export const formatTime = (totalSeconds: number): string => {
   return `${mm}:${ss}:${msms}`;
 };
 
-export const parseTime = (timeString: string): number => {
-  const [mm, ss, msms] = timeString.split(":").map(Number);
-
-  const minutes = mm || 0;
-  const seconds = ss || 0;
-  const milliseconds = msms || 0;
-
-  return minutes * 60 + seconds + milliseconds / 100;
-};
-
-export const countDown = (side: ISides) => {
+// runs the clock of the side whose turn it is
+export const countDown = (side: ISides, onTimeout: () => void) => {
   const countdownDiv = document.querySelector(`[data-cside=${side}] #timer`) as HTMLDivElement;
-  const rawText = countdownDiv.textContent;
-
-  if (blackTimeLeft === 0 || whiteTimeLeft === 0) {
-    if (side === "black") {
-      blackTimeLeft = parseTime(rawText);
-    } else {
-      whiteTimeLeft = parseTime(rawText);
-    }
-  }
-  let seconds = side === "black" ? blackTimeLeft : whiteTimeLeft;
-  let timeLeft = seconds;
-  if (timerInterval) clearInterval(timerInterval);
+  stopTimer();
+  // measure real time, intervals are late or throttled in background tabs
+  let last = performance.now();
   timerInterval = setInterval(() => {
-    if (timeLeft <= 0) {
-      clearInterval(timerInterval);
-      countdownDiv.textContent = "⏱️ 00:00:00";
-      return;
-    }
-    countdownDiv.textContent = `⏱️ ${formatTime(timeLeft)}`;
-    timeLeft -= 0.01;
-    if (side === "black") {
-      blackTimeLeft = timeLeft;
-    } else {
-      whiteTimeLeft = timeLeft;
+    const now = performance.now();
+    timeLeft[side] = Math.max(0, timeLeft[side] - (now - last) / 1000);
+    last = now;
+    countdownDiv.textContent = `⏱️ ${formatTime(timeLeft[side])}`;
+    if (timeLeft[side] === 0) {
+      stopTimer();
+      onTimeout();
     }
   }, 10);
 };

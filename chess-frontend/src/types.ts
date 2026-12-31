@@ -50,6 +50,7 @@ export class Move {
   to: boardPositions;
   piece: IPieces;
   captured?: IPieces;
+  promotion?: IPieces;
   side: ISides;
 }
 

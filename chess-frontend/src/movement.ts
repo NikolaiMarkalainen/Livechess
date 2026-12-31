@@ -1,9 +1,10 @@
 import { drawCaptures } from "./draw";
-import { isCheckMate } from "./gameover";
-import { countDown } from "./timer";
+import { endGame, getGameResult, isGameOver } from "./gameover";
+import { choosePromotion } from "./promotion";
+import { countDown, stopTimer } from "./timer";
 import {
-  type ISides,
   type IPieces,
+  type ISides,
   type boardPositions,
   Move,
   Pieces,
@@ -34,9 +35,9 @@ const removePieces = (elem: HTMLElement) => {
 };
 
 // clear out data from target and add new from start
-const pushDataToSquare = (start: DOMPiece, end: DOMPiece) => {
+const pushDataToSquare = (start: DOMPiece, end: DOMPiece, piece: IPieces) => {
   let knight;
-  if (start.piece === Pieces.Knight) {
+  if (piece === Pieces.Knight) {
     knight = "n";
   }
   const startDOM = document.querySelector<HTMLDivElement>(
@@ -47,9 +48,9 @@ const pushDataToSquare = (start: DOMPiece, end: DOMPiece) => {
   );
   if (startDOM && endDOM) {
     removePieces(endDOM);
-    endDOM.dataset.piece = start.piece;
+    endDOM.dataset.piece = piece;
     endDOM.dataset.side = start.side;
-    endDOM.classList.add(`${start.side[0]}${knight ?? start.piece[0]}`);
+    endDOM.classList.add(`${start.side[0]}${knight ?? piece[0]}`);
     removePieces(startDOM);
     clearSelected(startDOM);
   }
@@ -59,28 +60,28 @@ const clearSelected = (start: HTMLElement) => {
   delete start.dataset.selected;
 };
 
-const pushNewMove = (start: DOMPiece, end: DOMPiece, capture: boolean, boardState: BoardState[][]) => {
-  let move = new Move();
-  //castling
-  if (move.piece === Pieces.King && Number(start.pos.column) === 4) {
-    const rookRow = move.side === Sides.White ? 0 : 7;
-    let oldRookSquare;
-    let newRookSquare;
-    // kingside castling
-    if (end.pos.column === 6) {
-      newRookSquare = document.querySelector<HTMLDivElement>(`div[data-row="${rookRow}"][data-column="5"]`);
-      oldRookSquare = document.querySelector<HTMLDivElement>(`div[data-row="${rookRow}"][data-column="7"]`);
-    }
-    //queen side castling
-    if (end.pos.column === 1) {
-      newRookSquare = document.querySelector<HTMLDivElement>(`div[data-row="${rookRow}"][data-column="3"]`);
-      oldRookSquare = document.querySelector<HTMLDivElement>(`div[data-row="${rookRow}"][data-column="1"]`);
-    }
-    removePieces(oldRookSquare!);
+const addCapture = (side: ISides, piece: IPieces) => {
+  captures.find((c) => c.side === side)?.pieces.push({ piece, drawn: false });
+  drawCaptures(captures);
+};
 
-    newRookSquare!.dataset.piece = Pieces.Rook;
-    newRookSquare!.dataset.side = move.side;
-    newRookSquare?.classList.add(`${move.side[0]}r`);
+const pushNewMove = (
+  start: DOMPiece,
+  end: DOMPiece,
+  capture: boolean,
+  boardState: BoardState[][],
+  promotion?: IPieces
+) => {
+  const move = new Move();
+  // castling, the king has been moved already so move the rook next to it
+  if (start.piece === Pieces.King && Math.abs(end.pos.column - start.pos.column) === 2) {
+    const kingside = end.pos.column === 6;
+    const row = start.pos.row;
+    const rook: DOMPiece = { pos: { row, column: kingside ? 7 : 0 }, piece: Pieces.Rook, side: start.side };
+    const rookEnd: DOMPiece = { pos: { row, column: kingside ? 5 : 3 }, piece: undefined, side: undefined };
+    pushDataToSquare(rook, rookEnd, Pieces.Rook);
+    boardState[row][rookEnd.pos.column] = { piece: Pieces.Rook, side: start.side };
+    boardState[row][rook.pos.column] = undefined;
   }
 
   if (start.piece === Pieces.Pawn && !capture && start.pos.column !== end.pos.column) {
@@ -91,6 +92,8 @@ const pushNewMove = (start: DOMPiece, end: DOMPiece, capture: boolean, boardStat
     );
     boardState[enPassantSqr][end.pos.column] = undefined;
     removePieces(delPawn);
+    move.captured = Pieces.Pawn;
+    addCapture(start.side, Pieces.Pawn);
   }
 
   // populate move object with data which piece moved where ect.
@@ -98,33 +101,34 @@ const pushNewMove = (start: DOMPiece, end: DOMPiece, capture: boolean, boardStat
   move.to = { row: end.pos.row, column: end.pos.column };
   move.piece = start.piece;
   move.side = start.side;
+  move.promotion = promotion;
   if (capture) {
     move.captured = end.piece;
-    captures
-      .find((c) => c.side === start.side)
-      ?.pieces.push({
-        piece: move.captured,
-        drawn: false,
-      });
-    drawCaptures(captures);
+    addCapture(start.side, end.piece);
   }
   history.push(move);
 
   // empty our array from old data and new data to end square
   boardState[end.pos.row][end.pos.column] = {
-    piece: start.piece,
+    piece: promotion ?? start.piece,
     side: start.side,
   };
   boardState[start.pos.row][start.pos.column] = undefined;
-  countDown(start.side);
-  console.log(boardState);
-  isCheckMate(start.side === Sides.White ? Sides.Black : Sides.White, boardState);
+
+  const opponent = start.side === Sides.White ? Sides.Black : Sides.White;
+  const result = getGameResult(opponent, boardState);
+  if (result) {
+    stopTimer();
+    endGame(result, opponent);
+  } else {
+    countDown(opponent, () => endGame("timeout", opponent));
+  }
 };
 
-export const assignMove = (start: DOMPiece, end: DOMPiece, boardState: BoardState[][]) => {
+export const assignMove = (start: DOMPiece, end: DOMPiece, boardState: BoardState[][], promotion?: IPieces) => {
   const setNewSquare = (capture: boolean) => {
-    pushDataToSquare(start, end);
-    pushNewMove(start, end, capture, boardState);
+    pushDataToSquare(start, end, promotion ?? start.piece);
+    pushNewMove(start, end, capture, boardState, promotion);
   };
 
   if (end.piece !== undefined) {
@@ -142,6 +146,7 @@ export const movePieceAction = (
   validMoves: boardPositions[],
   boardState: BoardState[][]
 ) => {
+  if (isGameOver()) return;
   let turnToMove = Sides.White;
   if (history.length % 2 !== 0) {
     turnToMove = Sides.Black;
@@ -153,6 +158,13 @@ export const movePieceAction = (
   }
   validMoves.forEach((move) => {
     if (end.pos.row === move.row && end.pos.column === move.column) {
+      if (start.piece === Pieces.Pawn && (end.pos.row === 0 || end.pos.row === 7)) {
+        // the board reuses start and end for the next selection so keep copies while choosing
+        const from = { ...start };
+        const to = { ...end };
+        choosePromotion(start.side, (piece) => assignMove(from, to, boardState, piece));
+        return;
+      }
       assignMove(start, end, boardState);
     }
   });
