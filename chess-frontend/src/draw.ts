@@ -7,6 +7,7 @@ import {
   type BoardState,
   type IDrawPieces,
   Classes,
+  boardValues,
 } from "./types";
 
 export const getInitialBoardMap = (): BoardState[][] => {
@@ -65,30 +66,29 @@ export const drawChessPieces = () => {
 export const drawChessBoard = (side: ISides) => {
   const boardGrid = document.querySelector<HTMLDivElement>(".board-grid")!;
   const boardNumbers = document.querySelector<HTMLDivElement>(".board-numbers")!;
-  // const playerTimer = document.querySelector<HTMLDivElement>(".player-timer")!;
-  // const opponentTimer = document.querySelector<HTMLDivElement>(".opponent-timer")!;
+  const boardText = document.querySelector<HTMLDivElement>(".board-text")!;
 
-  for (
-    let row = side === Sides.Black ? 7 : 0;
-    side === Sides.Black ? row >= 0 : row < 8;
-    side === Sides.Black ? row-- : row++
-  ) {
-    const numberBox = document.createElement("p");
-    numberBox.textContent = (7 - row).toString();
-    for (let column = 0; column < 8; column++) {
+  // black sees the board turned around, so both rows and columns are reversed
+  const order = [0, 1, 2, 3, 4, 5, 6, 7];
+  if (side === Sides.Black) order.reverse();
+
+  for (const row of order) {
+    const numberBox = document.createElement("span");
+    numberBox.textContent = `${8 - row}`;
+    boardNumbers.appendChild(numberBox);
+    for (const column of order) {
       const square = document.createElement("div");
       square.dataset.row = `${7 - row}`;
       square.dataset.column = `${column}`;
       square.draggable = true;
-
-      if ((row + column) % 2 === 0) {
-        square.className = "board-primary";
-      } else {
-        square.className = "board-secondary";
-      }
+      square.className = (row + column) % 2 === 0 ? "board-primary" : "board-secondary";
       boardGrid.appendChild(square);
     }
-    boardNumbers.appendChild(numberBox);
+  }
+  for (const column of order) {
+    const letterBox = document.createElement("span");
+    letterBox.textContent = boardValues[column];
+    boardText.appendChild(letterBox);
   }
 };
 

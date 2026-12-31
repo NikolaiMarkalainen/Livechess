@@ -60,6 +60,13 @@ const clearSelected = (start: HTMLElement) => {
   delete start.dataset.selected;
 };
 
+const showLastMove = (start: DOMPiece, end: DOMPiece) => {
+  document.querySelectorAll(".last-move").forEach((s) => s.classList.remove("last-move"));
+  [start, end].forEach(({ pos }) => {
+    document.querySelector(`div[data-row="${pos.row}"][data-column="${pos.column}"]`)?.classList.add("last-move");
+  });
+};
+
 const addCapture = (side: ISides, piece: IPieces) => {
   captures.find((c) => c.side === side)?.pieces.push({ piece, drawn: false });
   drawCaptures(captures);
@@ -107,6 +114,7 @@ const pushNewMove = (
     addCapture(start.side, end.piece);
   }
   history.push(move);
+  showLastMove(start, end);
 
   // empty our array from old data and new data to end square
   boardState[end.pos.row][end.pos.column] = {

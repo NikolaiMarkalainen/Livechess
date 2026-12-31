@@ -2,12 +2,10 @@ import "./style.css";
 import { Pieces, type boardPositions, type BoardState, type IPieces, Sides, type ISides, DOMPiece } from "./types";
 import { drawChessBoard, drawChessPieces, getInitialBoardMap } from "./draw";
 import { movePieceAction, history } from "./movement";
-import { formatTime, setTimers } from "./timer";
+import { formatTime, setActiveTimer, setTimers } from "./timer";
 import { showValidMoves } from "./simulate";
 
 const board = document.querySelector<HTMLDivElement>("#board")!;
-let playerTimer;
-let opponentTimer;
 let validMoves: boardPositions[];
 const boardState: BoardState[][] = getInitialBoardMap();
 
@@ -33,6 +31,11 @@ const movePiece = () => {
 
   board.addEventListener("dragstart", (e: DragEvent) => {
     const target = e.target as HTMLElement;
+    const turn = history.length % 2 !== 0 ? Sides.Black : Sides.White;
+    if (!target.dataset?.piece || target.dataset.side !== turn) {
+      e.preventDefault();
+      return;
+    }
     // easier and lighter to read instead of HTMLElement
     selectedPiece.pos = { row: Number(target.dataset.row), column: Number(target.dataset.column) };
     selectedPiece.piece = target.dataset.piece as IPieces;
@@ -128,39 +131,44 @@ const dragElement = (
   return;
 };
 
+const playerBar = (id: string) => `
+  <div id="${id}" class="player-bar">
+    <span class="player-name"></span>
+    <div id="pieces" class="pieces"></div>
+    <div id="timer" class="timer"></div>
+  </div>
+`;
+
+const timeOptions = [1, 3, 5, 10, 30];
+
 board.innerHTML = `
   <div class="board-field">
-      <div id="opponent-div" class="board-footer">
-        <div id="pieces" class="pieces"> </div>
-        <div id="timer" class="countdown">⏱️ ${opponentTimer}</div> 
-      </div>
+    ${playerBar("opponent-div")}
     <div id="board-container" class="board-container">
       <div class="board-numbers"></div>
       <div class="board-grid"></div>
+      <div class="board-text"></div>
     </div>
-    <div class="board-text"></div>
-    <div id="player-div" class="board-footer">
-      <div id="pieces" class="pieces"></div>
-      <div id="timer" class="countdown-low">⏱️ ${playerTimer}</div> 
-    </div>
+    ${playerBar("player-div")}
   </div>
   <div class="board-start">
-    <h1>Choose a side</h1>
-    <button id="black-btn" class="blackbtn">
-      <h1>Black</h1>
-    </button>
-    <button id="white-btn" class="whitebtn">
-      <h1>White</h1>
-    </button>
-    <div class="timer-parent">
-    <label for="time">Select a time</label>
-    <select name="time" id="time-select">
-      <option value="60">1 Minute</option>
-      <option value="180">3 Minutes</option>
-      <option value="300">5 Minutes</option>
-      <option value="600">10 Minutes</option>
-      <option value="1800">30 Minutes</option>
-    </select>
+    <h1>Livechess</h1>
+    <fieldset class="time-select">
+      <legend>Minutes each</legend>
+      ${timeOptions
+        .map(
+          (minutes, i) => `
+        <label>
+          <input type="radio" name="time" value="${minutes * 60}" ${i === 0 ? "checked" : ""} />
+          <span>${minutes}</span>
+        </label>`
+        )
+        .join("")}
+    </fieldset>
+    <p>Pick a side to start</p>
+    <div class="side-select">
+      <button id="white-btn" class="whitebtn"><img src="/pieces/king-white.png" alt="" />White</button>
+      <button id="black-btn" class="blackbtn"><img src="/pieces/king-black.png" alt="" />Black</button>
     </div>
   </div>
 `;
@@ -168,40 +176,26 @@ board.innerHTML = `
 const startGame = (side: ISides) => {
   const mainView = document.querySelector(".board-start") as HTMLElement;
   const gameView = document.querySelector(".board-field") as HTMLElement;
-  const timerDuration = document.getElementById("time-select") as HTMLSelectElement;
-  if (mainView && gameView) {
-    mainView.style.display = "none";
-    gameView.style.display = "block";
-    drawChessBoard(side);
-    drawChessPieces();
-    setTimers(Number(timerDuration.value));
-    playerTimer = formatTime(Number(timerDuration.value));
-    opponentTimer = formatTime(Number(timerDuration.value));
-    const playerDiv = document.querySelector("#player-div #timer") as HTMLDivElement;
-    playerDiv.textContent = playerTimer;
-    const opponentDiv = document.querySelector("#opponent-div #timer") as HTMLDivElement;
-    opponentDiv.textContent = opponentTimer;
-  }
+  const seconds = Number(document.querySelector<HTMLInputElement>("input[name=time]:checked")!.value);
+  mainView.style.display = "none";
+  gameView.style.display = "block";
+  drawChessBoard(side);
+  drawChessPieces();
+  setTimers(seconds);
+
+  const setupBar = (id: string, barSide: ISides) => {
+    const bar = document.getElementById(id) as HTMLElement;
+    bar.dataset.cside = barSide;
+    bar.querySelector(".player-name")!.textContent = barSide;
+    bar.querySelector("#timer")!.textContent = formatTime(seconds);
+  };
+  setupBar("player-div", side);
+  setupBar("opponent-div", side === Sides.White ? Sides.Black : Sides.White);
+  setActiveTimer(Sides.White);
 };
 
-document.getElementById("black-btn")?.addEventListener("click", () => {
-  startGame(Sides.Black);
-  const playerDiv = document.getElementById("player-div") as HTMLElement;
-  const opponentDiv = document.getElementById("opponent-div") as HTMLElement;
-  if (playerDiv && opponentDiv) {
-    playerDiv.dataset.cside = "black";
-    opponentDiv.dataset.cside = "white";
-  }
-});
-document.getElementById("white-btn")?.addEventListener("click", () => {
-  startGame(Sides.White);
-  const playerDiv = document.getElementById("player-div") as HTMLElement;
-  const opponentDiv = document.getElementById("opponent-div") as HTMLElement;
-  if (playerDiv && opponentDiv) {
-    playerDiv.dataset.cside = "white";
-    opponentDiv.dataset.cside = "black";
-  }
-});
+document.getElementById("black-btn")?.addEventListener("click", () => startGame(Sides.Black));
+document.getElementById("white-btn")?.addEventListener("click", () => startGame(Sides.White));
 preloadPieces();
 
 movePiece();
