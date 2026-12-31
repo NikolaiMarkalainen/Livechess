@@ -54,17 +54,18 @@ export class Move {
   side: ISides;
 }
 
-export type CapturedPiece = {
-  piece: IPieces;
-  drawn: boolean;
-};
-
-export type Captures = {
-  side: ISides;
-  pieces: CapturedPiece[];
-};
-
 export type BoardState = {
   piece?: IPieces;
   side?: ISides;
 };
+
+export type Game = {
+  board: BoardState[][];
+  history: Move[];
+};
+
+export type GameResult = "checkmate" | "stalemate" | "timeout";
+
+export const promotionPieces: IPieces[] = [Pieces.Queen, Pieces.Rook, Pieces.Bishop, Pieces.Knight];
+
+export const timeOptions = [1, 3, 5, 10, 30];

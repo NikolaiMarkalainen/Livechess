@@ -1,7 +1,10 @@
-import { Pieces, Sides, type boardPositions, type BoardState, type DOMPiece, type ISides } from "./types";
-import { history } from "./movement";
+import { Pieces, Sides, type boardPositions, type BoardState, type DOMPiece, type ISides, type Move } from "./types.ts";
 
-export const showValidMoves = (selectedPiece: DOMPiece, boardState: BoardState[][]): boardPositions[] => {
+export const showValidMoves = (
+  selectedPiece: DOMPiece,
+  boardState: BoardState[][],
+  history: Move[]
+): boardPositions[] => {
   const moves: boardPositions[] = [];
   const row = selectedPiece.pos.row;
   const col = selectedPiece.pos.column;

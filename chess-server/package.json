@@ -1,0 +1,12 @@
+{
+  "name": "chess-server",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "check": "tsc",
+    "test": "node --test \"test/*.test.ts\""
+  }
+}

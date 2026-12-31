@@ -1,67 +1,6 @@
-import {
-  type ISides,
-  type IPieces,
-  type Captures,
-  Sides,
-  Pieces,
-  type BoardState,
-  type IDrawPieces,
-  Classes,
-  boardValues,
-} from "./types";
+import { boardValues, Classes, type Game, type ISides, Sides } from "../../shared/types";
 
-export const getInitialBoardMap = (): BoardState[][] => {
-  const initialBoardState: BoardState[][] = Array.from({ length: 8 }, () => Array(8).fill(undefined));
-
-  const pieces: IPieces[] = [
-    Pieces.Rook,
-    Pieces.Knight,
-    Pieces.Bishop,
-    Pieces.Queen,
-    Pieces.King,
-    Pieces.Bishop,
-    Pieces.Knight,
-    Pieces.Rook,
-  ];
-
-  for (let i = 0; i < 8; i++) {
-    initialBoardState[7][i] = { piece: pieces[i], side: Sides.Black };
-    initialBoardState[6][i] = { piece: Pieces.Pawn, side: Sides.Black };
-    initialBoardState[0][i] = { piece: pieces[i], side: Sides.White };
-    initialBoardState[1][i] = { piece: Pieces.Pawn, side: Sides.White };
-  }
-  return initialBoardState;
-};
-
-export const drawChessPieces = () => {
-  const pieces: IDrawPieces[] = [
-    { piece: Pieces.Rook, class: Classes.Rook },
-    { piece: Pieces.Knight, class: Classes.Knight },
-    { piece: Pieces.Bishop, class: Classes.Bishop },
-    { piece: Pieces.Queen, class: Classes.Queen },
-    { piece: Pieces.King, class: Classes.King },
-    { piece: Pieces.Bishop, class: Classes.Bishop },
-    { piece: Pieces.Knight, class: Classes.Knight },
-    { piece: Pieces.Rook, class: Classes.Rook },
-  ];
-  Object.values(Sides).forEach((side) => {
-    const pr = side === Sides.White ? 1 : 6;
-    const br = side === Sides.White ? 0 : 7;
-    for (let i = 0; i < 8; i++) {
-      const square = document.querySelector(`[data-row="${pr}"][data-column="${i}"]`) as HTMLElement;
-      if (!square) return;
-      square.classList.add(`${side[0]}${Classes.Pawn}`);
-      square.dataset.side = side;
-      square.dataset.piece = Pieces.Pawn;
-
-      const square2 = document.querySelector(`[data-row="${br}"][data-column="${i}"]`) as HTMLElement;
-      if (!square2) return;
-      square2.classList.add(`${side[0]}${pieces[i].class}`);
-      square2.dataset.side = side;
-      square2.dataset.piece = pieces[i].piece;
-    }
-  });
-};
+const pieceClasses = Object.values(Sides).flatMap((side) => Object.values(Classes).map((c) => `${side[0]}${c}`));
 
 export const drawChessBoard = (side: ISides) => {
   const boardGrid = document.querySelector<HTMLDivElement>(".board-grid")!;
@@ -92,17 +31,38 @@ export const drawChessBoard = (side: ISides) => {
   }
 };
 
-export const drawCaptures = (captures: Captures[]) => {
-  captures.forEach((capture) => {
-    const opponentSide = capture.side === Sides.White ? Sides.Black : Sides.White;
-    const capturesParent = document.querySelector(`[data-cside=${capture.side}] #pieces`) as HTMLDivElement;
-    capture.pieces.forEach((piece) => {
-      if (!piece.drawn) {
+// draws the pieces, last move and captures from the game state
+export const drawGame = ({ board, history }: Game) => {
+  const lastMove = history[history.length - 1];
+  document.querySelectorAll<HTMLElement>(".board-grid > div").forEach((square) => {
+    const row = Number(square.dataset.row);
+    const column = Number(square.dataset.column);
+    const state = board[row][column];
+
+    square.classList.remove(...pieceClasses);
+    delete square.dataset.piece;
+    delete square.dataset.side;
+    if (state?.piece) {
+      const pieceClass = state.piece === "knight" ? "n" : state.piece[0];
+      square.classList.add(`${state.side[0]}${pieceClass}`);
+      square.dataset.piece = state.piece;
+      square.dataset.side = state.side;
+    }
+
+    const isLastMove = [lastMove?.from, lastMove?.to].some((pos) => pos?.row === row && pos?.column === column);
+    square.classList.toggle("last-move", isLastMove);
+  });
+
+  Object.values(Sides).forEach((side) => {
+    const opponentSide = side === Sides.White ? Sides.Black : Sides.White;
+    const images = history
+      .filter((move) => move.side === side && move.captured)
+      .map((move) => {
         const element = document.createElement("img");
-        element.src = `/pieces/${piece.piece}-${opponentSide}.png`;
-        capturesParent.appendChild(element);
-        piece.drawn = true;
-      }
-    });
+        element.src = `/pieces/${move.captured}-${opponentSide}.png`;
+        element.alt = move.captured;
+        return element;
+      });
+    document.querySelector(`[data-cside=${side}] #pieces`)?.replaceChildren(...images);
   });
 };

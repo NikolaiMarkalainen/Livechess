@@ -1,6 +1,4 @@
-import { Pieces, type IPieces, type ISides } from "./types";
-
-const promotionPieces: IPieces[] = [Pieces.Queen, Pieces.Rook, Pieces.Bishop, Pieces.Knight];
+import { type IPieces, type ISides, promotionPieces } from "../../shared/types";
 
 // closing the dialog without choosing (Escape) cancels the move
 export const choosePromotion = (side: ISides, onChoose: (piece: IPieces) => void) => {

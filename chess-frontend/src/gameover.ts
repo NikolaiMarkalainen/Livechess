@@ -1,28 +1,8 @@
-import { isInCheck, showValidMoves } from "./simulate";
-import { Sides, type BoardState, type ISides } from "./types";
-
-export type GameResult = "checkmate" | "stalemate" | "timeout";
-
-let gameOver = false;
-
-export const isGameOver = () => gameOver;
-
-// side is the player whose turn it is
-export const getGameResult = (side: ISides, boardState: BoardState[][]): GameResult | undefined => {
-  for (let row = 0; row < 8; row++) {
-    for (let column = 0; column < 8; column++) {
-      const square = boardState[row][column];
-      if (square?.side !== side) continue;
-      const moves = showValidMoves({ pos: { row, column }, piece: square.piece, side }, boardState);
-      if (moves.length > 0) return undefined;
-    }
-  }
-  return isInCheck(side, boardState) ? "checkmate" : "stalemate";
-};
+import { type GameResult, type ISides, Sides } from "../../shared/types";
 
 // side is the player who got mated, stalemated or ran out of time
-export const endGame = (result: GameResult, side: ISides) => {
-  gameOver = true;
+export const showGameOver = (result: GameResult, side: ISides) => {
+  if (document.querySelector(".game-over")) return;
   // a promotion choice can still be open when the time runs out
   document.querySelectorAll<HTMLDialogElement>("dialog[open]").forEach((d) => d.close());
 
@@ -34,12 +14,12 @@ export const endGame = (result: GameResult, side: ISides) => {
   };
 
   const dialog = document.createElement("dialog");
-  dialog.className = "game-dialog";
+  dialog.className = "game-dialog game-over";
   const title = document.createElement("h1");
   title.textContent = messages[result];
   const newGame = document.createElement("button");
   newGame.textContent = "New game";
-  newGame.addEventListener("click", () => window.location.reload());
+  newGame.addEventListener("click", () => window.location.assign(window.location.pathname));
   dialog.append(title, newGame);
   document.body.appendChild(dialog);
   dialog.showModal();
