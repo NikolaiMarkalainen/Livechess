@@ -39,7 +39,7 @@ button {
   cursor: pointer;
 }
 button:focus-visible,
-.time-select input:focus-visible + span {
+.segments input:focus-visible + span {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
@@ -61,7 +61,7 @@ button:focus-visible,
     color: var(--muted);
   }
 }
-.time-select {
+.segments {
   display: flex;
   margin: 0 0 1.75rem;
   padding: 0;
@@ -89,6 +89,45 @@ button:focus-visible,
     background-color: var(--accent);
     color: var(--ink);
   }
+}
+.segments label + label {
+  margin-left: 2px;
+}
+.start-message {
+  p {
+    margin-bottom: 1rem;
+    color: var(--text);
+    font-size: 1.25rem;
+  }
+  button {
+    padding: 0.7rem 1.25rem;
+    border: none;
+    background-color: var(--panel);
+    color: var(--text);
+  }
+  button:hover {
+    background-color: var(--line);
+  }
+}
+.invite {
+  display: flex;
+  margin-bottom: 1rem;
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.7rem;
+    border: none;
+    font: inherit;
+    background-color: var(--panel);
+    color: var(--text);
+  }
+  #copy-btn {
+    background-color: var(--accent);
+    color: var(--ink);
+  }
+}
+[hidden] {
+  display: none !important;
 }
 .side-select {
   display: grid;
@@ -167,6 +206,13 @@ button:focus-visible,
 .player-name {
   font-weight: 700;
   text-transform: capitalize;
+}
+.player-status {
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+.player-status:empty {
+  display: none;
 }
 .pieces {
   display: flex;
