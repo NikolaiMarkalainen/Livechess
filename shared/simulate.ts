@@ -182,8 +182,7 @@ export const showValidMoves = (
         }
       }
       const homeRow = selectedPiece.side === Sides.White ? 0 : 7;
-      const kingHasMoved = history.some((m) => m.piece === Pieces.King && m.side === selectedPiece.side);
-      if (kingHasMoved || row !== homeRow || col !== 4) break;
+      if (row !== homeRow || col !== 4) break;
       if (isSquareUnderAttack(selectedPiece.pos, selectedPiece.side, boardState)) break;
 
       const castlings = [
@@ -193,11 +192,7 @@ export const showValidMoves = (
       for (const { rookColumn, kingColumn, between, kingPasses } of castlings) {
         const rook = boardState[homeRow][rookColumn];
         if (rook?.piece !== Pieces.Rook || rook.side !== selectedPiece.side) continue;
-        // any move from or to the corner means the original rook is gone
-        const rookHasMoved = history.some((m) =>
-          [m.from, m.to].some((pos) => pos.row === homeRow && pos.column === rookColumn)
-        );
-        if (rookHasMoved) continue;
+        if (!canStillCastle(selectedPiece.side, rookColumn, history)) continue;
         if (between.some((c) => boardState[homeRow][c]?.piece)) continue;
         if (isSquareUnderAttack({ row: homeRow, column: kingPasses }, selectedPiece.side, boardState)) continue;
         moves.push({ row: homeRow, column: kingColumn });
@@ -208,6 +203,17 @@ export const showValidMoves = (
   const pos = getKingSquare(selectedPiece.side, boardState);
   if (!pos) return [];
   return validateSimulatedMoves(pos!, selectedPiece, moves, boardState);
+};
+
+// neither the king nor the rook of that corner has moved
+export const canStillCastle = (side: ISides, rookColumn: number, history: Move[]): boolean => {
+  const homeRow = side === Sides.White ? 0 : 7;
+  return !history.some(
+    (m) =>
+      (m.piece === Pieces.King && m.side === side) ||
+      // any move from or to the corner means the original rook is gone
+      [m.from, m.to].some((pos) => pos.row === homeRow && pos.column === rookColumn)
+  );
 };
 
 export const isInCheck = (side: ISides, boardState: BoardState[][]): boolean => {

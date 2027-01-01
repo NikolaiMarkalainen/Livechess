@@ -103,7 +103,7 @@ export class OnlineGame {
       send(this.players[side]?.socket, {
         type: "state",
         state: {
-          game: this.game,
+          game: { board: this.game.board, history: this.game.history },
           timeLeft,
           started: Boolean(this.players.white && this.players.black),
           opponentConnected: Boolean(this.players[otherSide(side)]?.socket),

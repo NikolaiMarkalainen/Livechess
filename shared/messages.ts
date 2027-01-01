@@ -1,4 +1,4 @@
-import type { boardPositions, Game, GameResult, IPieces, ISides } from "./types.ts";
+import type { boardPositions, GameResult, IPieces, ISides, Position } from "./types.ts";
 
 // the token is a secret the browser makes up and keeps, it's how a player gets their seat back
 export type ClientMessage =
@@ -9,7 +9,7 @@ export type ClientMessage =
   | { type: "pong" };
 
 export type OnlineState = {
-  game: Game;
+  game: Position;
   // seconds left when the message was sent
   timeLeft: Record<ISides, number>;
   // both players have joined

@@ -22,7 +22,7 @@ const fromFen = (fen: string): Game => {
   const earlier = new Move();
   earlier.from = { row: 3, column: 3 };
   earlier.to = { row: 3, column: 4 };
-  return { board, history: turn === "b" ? [earlier] : [] };
+  return { board, history: turn === "b" ? [earlier] : [], positions: [] };
 };
 
 // counts every possible game of the given length, the right totals are well known
@@ -34,7 +34,7 @@ const countGames = (game: Game, depth: number): number => {
       const from = { row, column };
       for (const to of getMoves(game, from)) {
         for (const promotion of isPromotion(game, from, to) ? promotionPieces : [undefined]) {
-          const next: Game = { board: game.board.map((r) => [...r]), history: [...game.history] };
+          const next: Game = { board: game.board.map((r) => [...r]), history: [...game.history], positions: [] };
           assert.ok(playMove(next, from, to, promotion));
           count += countGames(next, depth - 1);
         }
@@ -80,4 +80,24 @@ test("illegal moves and missing promotion are refused", () => {
   assert.equal(playMove(promoting, ...move, "king"), false);
   assert.equal(playMove(promoting, ...move, "knight"), true);
   assert.equal(promoting.board[7][0].piece, "knight");
+});
+
+test("draws by repetition, fifty moves and material", () => {
+  const shuffle = "g1f3 g8f6 f3g1 f6g8";
+  assert.equal(getGameResult(play(shuffle)), undefined);
+  assert.equal(getGameResult(play(`${shuffle} ${shuffle}`)), "repetition");
+  // the king's first move loses the castling rights, so it's not the same position yet
+  const kings = "e2e4 e7e5 e1e2 e8e7 e2e1 e7e8";
+  assert.equal(getGameResult(play(`${kings} e1e2 e8e7 e2e1`)), undefined);
+
+  const quiet = fromFen("k7/7r/8/8/8/8/R7/7K w");
+  quiet.positions = Array.from({ length: 100 }, (_, i) => `${i}`);
+  assert.equal(getGameResult(quiet), undefined);
+  quiet.positions.push("last");
+  assert.equal(getGameResult(quiet), "fifty-moves");
+
+  const draws = ["k7/8/8/8/8/8/8/7K w", "k7/8/8/8/8/8/8/6NK w", "k1b5/8/8/8/8/8/8/5B1K w"];
+  for (const fen of draws) assert.equal(getGameResult(fromFen(fen)), "material", fen);
+  const notDraws = ["k7/8/8/8/8/8/P7/7K w", "kn6/8/8/8/8/8/8/6NK w", "k1b5/8/8/8/8/8/8/6BK w"];
+  for (const fen of notDraws) assert.equal(getGameResult(fromFen(fen)), undefined, fen);
 });

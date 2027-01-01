@@ -1,4 +1,4 @@
-import { boardValues, Classes, type Game, type ISides, Sides } from "../../shared/types";
+import { boardValues, Classes, type ISides, type Position, Sides } from "../../shared/types";
 
 const pieceClasses = Object.values(Sides).flatMap((side) => Object.values(Classes).map((c) => `${side[0]}${c}`));
 
@@ -32,7 +32,7 @@ export const drawChessBoard = (side: ISides) => {
 };
 
 // draws the pieces, last move and captures from the game state
-export const drawGame = ({ board, history }: Game) => {
+export const drawGame = ({ board, history }: Position) => {
   const lastMove = history[history.length - 1];
   document.querySelectorAll<HTMLElement>(".board-grid > div").forEach((square) => {
     const row = Number(square.dataset.row);

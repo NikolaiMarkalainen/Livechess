@@ -1,9 +1,9 @@
 import { getMoves, getTurn, isPromotion } from "../../shared/game";
-import { type boardPositions, type Game, type IPieces, Pieces, Sides } from "../../shared/types";
+import { type boardPositions, type IPieces, Pieces, type Position, Sides } from "../../shared/types";
 import { choosePromotion } from "./promotion";
 
 type InputOptions = {
-  getGame: () => Game;
+  getGame: () => Position;
   // false while it's not this player's turn, the game is over or the connection is lost
   canMove: () => boolean;
   onMove: (from: boardPositions, to: boardPositions, promotion?: IPieces) => void;

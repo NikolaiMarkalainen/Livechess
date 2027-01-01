@@ -24,6 +24,9 @@ export const showGameOver = (result: GameResult, side: ISides) => {
   const messages: Record<GameResult, string> = {
     checkmate: `Checkmate, ${winner} wins`,
     stalemate: "Stalemate, it's a draw",
+    repetition: "Draw, same position three times",
+    "fifty-moves": "Draw, fifty moves without a capture or pawn move",
+    material: "Draw, not enough pieces to checkmate",
     timeout: `Out of time, ${winner} wins`,
   };
   showEndDialog(messages[result]);

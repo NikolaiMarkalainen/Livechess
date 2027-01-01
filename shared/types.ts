@@ -59,12 +59,17 @@ export type BoardState = {
   side?: ISides;
 };
 
-export type Game = {
+export type Position = {
   board: BoardState[][];
   history: Move[];
 };
 
-export type GameResult = "checkmate" | "stalemate" | "timeout";
+export type Game = Position & {
+  // every position since the last capture or pawn move, earlier ones can't come back
+  positions: string[];
+};
+
+export type GameResult = "checkmate" | "stalemate" | "timeout" | "repetition" | "fifty-moves" | "material";
 
 export const promotionPieces: IPieces[] = [Pieces.Queen, Pieces.Rook, Pieces.Bishop, Pieces.Knight];
 
