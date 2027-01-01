@@ -1,5 +1,5 @@
 import type { ClientMessage } from "../../shared/messages.ts";
-import { type boardPositions, promotionPieces, Sides, timeOptions } from "../../shared/types.ts";
+import { type boardPositions, levels, promotionPieces, Sides, timeOptions } from "../../shared/types.ts";
 
 const isIndex = (value: unknown) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 8;
 
@@ -18,9 +18,10 @@ export const parseMessage = (text: string): ClientMessage | undefined => {
   }
   switch (data?.type) {
     case "create": {
-      const { token, side, seconds } = data;
+      const { token, side, seconds, computer } = data;
       if (!isToken(token) || !Object.values(Sides).includes(side) || !timeOptions.includes(seconds / 60)) return;
-      return { type: "create", token, side, seconds };
+      if (computer !== undefined && !levels.includes(computer)) return;
+      return { type: "create", token, side, seconds, computer };
     }
     case "join": {
       const { token, gameId } = data;

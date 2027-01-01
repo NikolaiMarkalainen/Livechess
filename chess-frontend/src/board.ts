@@ -1,11 +1,11 @@
 import "./style.css";
 import { createGame, getGameResult, getTurn, otherSide, playMove } from "../../shared/game";
-import { type OnlineState, REPLACED } from "../../shared/messages";
-import { type GameResult, type ISides, Sides, timeOptions } from "../../shared/types";
+import { type OnlineState, REPLACED, type ServerError } from "../../shared/messages";
+import { type GameResult, type ISides, type Level, levels, Sides, timeOptions } from "../../shared/types";
 import { drawChessBoard, drawGame } from "./draw";
 import { showEndDialog, showGameOver } from "./gameover";
 import { clearSelection, setupInput } from "./input";
-import { connect, getGameIdFromUrl } from "./online";
+import { connect, getGameIdFromUrl, type NewGame } from "./online";
 import { countDown, setActiveTimer, setTimers, stopTimer } from "./timer";
 
 const board = document.querySelector<HTMLDivElement>("#board")!;
@@ -35,7 +35,20 @@ board.innerHTML = `
       <fieldset class="segments">
         <legend>Play</legend>
         <label><input type="radio" name="mode" value="online" checked /><span>Online</span></label>
+        <label><input type="radio" name="mode" value="computer" /><span>Computer</span></label>
         <label><input type="radio" name="mode" value="local" /><span>Same screen</span></label>
+      </fieldset>
+      <fieldset class="segments level-select">
+        <legend>Level</legend>
+        ${levels
+          .map(
+            (level) => `
+          <label>
+            <input type="radio" name="level" value="${level}" ${level === "medium" ? "checked" : ""} />
+            <span>${level}</span>
+          </label>`
+          )
+          .join("")}
       </fieldset>
       <fieldset class="segments">
         <legend>Minutes each</legend>
@@ -121,8 +134,17 @@ const setStatus = (id: string, text: string) => {
   document.querySelector(`#${id} .player-status`)!.textContent = text;
 };
 
-// against someone on another device, the server decides what the board and clocks are
-const startOnlineGame = (options?: { side: ISides; seconds: number }) => {
+const stopMessages: Record<ServerError, string> = {
+  full: "This game already has two players.",
+  // the server keeps games in memory, so they are gone if it restarts
+  "not-found": "This game no longer exists.",
+  "bad-request": "Something went wrong with this game.",
+  "no-computer": "The computer player isn't installed on the server. The README tells how.",
+  "computer-busy": "The computer is playing too many games right now. Try again in a while.",
+};
+
+// against the computer or someone on another device, the server decides what the board and clocks are
+const startOnlineGame = (options?: NewGame) => {
   let side: ISides;
   let state: OnlineState | undefined;
   let connected = false;
@@ -142,6 +164,9 @@ const startOnlineGame = (options?: { side: ISides; seconds: number }) => {
     }
     if (firstState) {
       showBoard(side);
+      if (state.computer) {
+        document.querySelector("#opponent-div .player-name")!.textContent = `Computer, ${state.computer}`;
+      }
       setupInput({
         getGame: () => state.game,
         canMove,
@@ -155,7 +180,8 @@ const startOnlineGame = (options?: { side: ISides; seconds: number }) => {
     if (moved) clearSelection();
     drawGame(state.game);
     setTimers(state.timeLeft);
-    setStatus("opponent-div", state.opponentConnected ? "" : "Disconnected");
+    const starting = state.computer && state.game.history.length === 0;
+    setStatus("opponent-div", state.opponentConnected ? "" : starting ? "Starting" : "Disconnected");
 
     const turn = getTurn(state.game);
     if (state.result) {
@@ -184,17 +210,12 @@ const startOnlineGame = (options?: { side: ISides; seconds: number }) => {
       if (reason === REPLACED) {
         if (state?.started) setStatus("player-div", "Opened in another tab");
         else showMessage("This game is open in another tab.");
-      } else if (reason === "full") {
-        showMessage("This game already has two players.");
+      } else if (state?.started) {
+        stopTimer();
+        setStatus("player-div", "");
+        showEndDialog(stopMessages[reason]);
       } else {
-        // the server keeps games in memory, so they are gone if it restarts
-        if (state?.started) {
-          stopTimer();
-          setStatus("player-div", "");
-          showEndDialog("This game no longer exists");
-        } else {
-          showMessage("This game no longer exists.");
-        }
+        showMessage(stopMessages[reason]);
       }
     },
   });
@@ -203,11 +224,13 @@ const startOnlineGame = (options?: { side: ISides; seconds: number }) => {
 const startGame = (side: ISides) => {
   const checked = (name: string) => document.querySelector<HTMLInputElement>(`input[name=${name}]:checked`)!.value;
   const seconds = Number(checked("time"));
-  if (checked("mode") === "local") {
+  const mode = checked("mode");
+  if (mode === "local") {
     startLocalGame(side, seconds);
   } else {
     showMessage("Connecting");
-    startOnlineGame({ side, seconds });
+    const computer = mode === "computer" ? (checked("level") as Level) : undefined;
+    startOnlineGame({ side, seconds, computer });
   }
 };
 

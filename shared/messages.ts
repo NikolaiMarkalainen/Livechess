@@ -1,8 +1,8 @@
-import type { boardPositions, GameResult, IPieces, ISides, Position } from "./types.ts";
+import type { boardPositions, GameResult, IPieces, ISides, Level, Position } from "./types.ts";
 
 // the token is a secret the browser makes up and keeps, it's how a player gets their seat back
 export type ClientMessage =
-  | { type: "create"; token: string; side: ISides; seconds: number }
+  | { type: "create"; token: string; side: ISides; seconds: number; computer?: Level }
   // joins the free side, or returns to the own side when the token is already in the game
   | { type: "join"; token: string; gameId: string }
   | { type: "move"; from: boardPositions; to: boardPositions; promotion?: IPieces }
@@ -15,10 +15,12 @@ export type OnlineState = {
   // both players have joined
   started: boolean;
   opponentConnected: boolean;
+  // how good the opponent is, when it's the computer
+  computer?: Level;
   result?: GameResult;
 };
 
-export type ServerError = "not-found" | "full" | "bad-request";
+export type ServerError = "not-found" | "full" | "bad-request" | "no-computer" | "computer-busy";
 
 export type ServerMessage =
   | { type: "joined"; gameId: string; side: ISides }

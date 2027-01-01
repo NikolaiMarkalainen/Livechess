@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { WebSocket, type WebSocketServer } from "ws";
 import { type ClientMessage, type OnlineState, REPLACED, type ServerMessage } from "../../shared/messages.ts";
+import { isComputerInstalled } from "../src/computer.ts";
 import { OnlineGame } from "../src/onlineGame.ts";
 import { startServer } from "../src/server.ts";
 
@@ -22,12 +23,13 @@ const white = "a".repeat(32);
 const black = "b".repeat(32);
 
 class Client {
-  socket = new WebSocket(url);
+  socket: WebSocket;
   messages: ServerMessage[] = [];
   closeCode: number | undefined;
   silent = false;
 
-  constructor(first: ClientMessage) {
+  constructor(first: ClientMessage, address = url) {
+    this.socket = new WebSocket(address);
     this.socket.on("open", () => this.send(first));
     this.socket.on("close", (code) => (this.closeCode = code));
     this.socket.on("message", (data) => {
@@ -144,6 +146,7 @@ test("a third player, an unknown game and bad messages are refused", async () =>
   const bad: unknown[] = [
     null,
     { type: "create", token: white, side: "white", seconds: 7 },
+    { type: "create", token: white, side: "white", seconds: 60, computer: "best" },
     { type: "create", token: "short", side: "white", seconds: 60 },
     { type: "move", from: { row: 1, column: 4 }, to: { row: 3, column: 4 } },
     { type: "move", from: { row: "constructor", column: 4 }, to: { row: 3, column: 9 } },
@@ -169,4 +172,25 @@ test("running out of time ends the game", async () => {
   assert.equal(states.at(-1).timeLeft.black, 0);
   game.move("black", { row: 6, column: 4 }, { row: 4, column: 4 });
   assert.equal(states.at(-1).game.history.length, 1);
+});
+
+const skip = isComputerInstalled() ? false : "chess-ai is not installed";
+
+test("the computer joins as white, moves and answers", { skip }, async (t) => {
+  // the other server's short ping would take the computer for gone while it thinks
+  const patient = await startServer({ port: 0, host: "127.0.0.1" });
+  t.after(() => {
+    patient.clients.forEach((c) => c.terminate());
+    patient.close();
+  });
+  const address = `ws://127.0.0.1:${(patient.address() as AddressInfo).port}`;
+  const a = new Client({ type: "create", token: black, side: "black", seconds: 60, computer: "easy" }, address);
+  const { gameId } = await a.joined();
+  const first = await a.state((s) => s.game.history.length === 1);
+  assert.equal(first.computer, "easy");
+  assert.equal(first.game.history[0].side, "white");
+  a.move("a7", "a6");
+  await a.state((s) => s.game.history.length === 3);
+  // the computer's seat is taken, also for someone with the link
+  assert.equal(await new Client({ type: "join", token: white, gameId }, address).error(), "full");
 });

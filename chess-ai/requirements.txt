@@ -1,0 +1,2 @@
+chess==1.11.2
+websockets==16.1.1

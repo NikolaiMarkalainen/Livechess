@@ -90,6 +90,12 @@ button:focus-visible,
     color: var(--ink);
   }
 }
+.level-select {
+  text-transform: capitalize;
+}
+.start-options:not(:has([value="computer"]:checked)) .level-select {
+  display: none;
+}
 .segments label + label {
   margin-left: 2px;
 }

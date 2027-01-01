@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { WebSocket } from "ws";
 import { createGame, getGameResult, getTurn, otherSide, playMove } from "../../shared/game.ts";
 import type { ServerMessage } from "../../shared/messages.ts";
-import { type boardPositions, type GameResult, type IPieces, type ISides, Sides } from "../../shared/types.ts";
+import { type boardPositions, type GameResult, type IPieces, type ISides, type Level, Sides } from "../../shared/types.ts";
 
 type Player = { token: string; socket?: WebSocket };
 
@@ -23,7 +23,10 @@ export class OnlineGame {
   private timeout: NodeJS.Timeout | undefined;
   private result: GameResult | undefined;
 
-  constructor(seconds: number) {
+  private computer: Level | undefined;
+
+  constructor(seconds: number, computer?: Level) {
+    this.computer = computer;
     this.timeLeft = { white: seconds, black: seconds };
   }
 
@@ -31,6 +34,11 @@ export class OnlineGame {
   findSide(token: string): ISides | undefined {
     const sides = Object.values(Sides);
     return sides.find((s) => this.players[s]?.token === token) ?? sides.find((s) => !this.players[s]);
+  }
+
+  // keeps the side for the player with the token, so nobody else can take it
+  reserve(side: ISides, token: string) {
+    this.players[side] = { token };
   }
 
   // returns the connection this one replaces, if the player was still connected
@@ -107,6 +115,7 @@ export class OnlineGame {
           timeLeft,
           started: Boolean(this.players.white && this.players.black),
           opponentConnected: Boolean(this.players[otherSide(side)]?.socket),
+          computer: this.computer,
           result: this.result,
         },
       });

@@ -73,4 +73,8 @@ export type GameResult = "checkmate" | "stalemate" | "timeout" | "repetition" | 
 
 export const promotionPieces: IPieces[] = [Pieces.Queen, Pieces.Rook, Pieces.Bishop, Pieces.Knight];
 
+export type Level = "easy" | "medium" | "hard";
+
+export const levels: Level[] = ["easy", "medium", "hard"];
+
 export const timeOptions = [1, 3, 5, 10, 30];

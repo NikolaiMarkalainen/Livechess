@@ -1,7 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { WebSocketServer } from "ws";
+import { otherSide } from "../../shared/game.ts";
 import { PING_INTERVAL, REPLACED } from "../../shared/messages.ts";
 import type { ISides } from "../../shared/types.ts";
+import { isComputerFree, isComputerInstalled, startComputer, stopComputers } from "./computer.ts";
 import { OnlineGame, send } from "./onlineGame.ts";
 import { parseMessage } from "./parse.ts";
 
@@ -44,9 +48,20 @@ export const startServer = async ({
             socket.close(1013);
             return;
           }
-          const game = new OnlineGame(message.seconds);
+          const { side, token, seconds, computer } = message;
+          if (computer && !(isComputerInstalled() && isComputerFree())) {
+            send(socket, { type: "error", error: isComputerInstalled() ? "computer-busy" : "no-computer" });
+            return;
+          }
+          const game = new OnlineGame(seconds, computer);
           games.set(game.id, game);
-          sit(game, message.side, message.token);
+          if (computer) {
+            const computerToken = randomBytes(16).toString("hex");
+            game.reserve(otherSide(side), computerToken);
+            const { port } = server.address() as AddressInfo;
+            startComputer(`ws://127.0.0.1:${port}`, game.id, computer, computerToken);
+          }
+          sit(game, side, token);
           break;
         }
         case "join": {
@@ -85,6 +100,7 @@ export const startServer = async ({
 
   server.on("close", () => {
     clearInterval(cleanup);
+    stopComputers();
     games.forEach((game) => game.close());
   });
 

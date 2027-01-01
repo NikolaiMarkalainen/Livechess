@@ -6,7 +6,7 @@ import {
   type ServerError,
   type ServerMessage,
 } from "../../shared/messages";
-import type { ISides } from "../../shared/types";
+import type { ISides, Level } from "../../shared/types";
 
 type OnlineHandlers = {
   onJoined: (side: ISides) => void;
@@ -16,6 +16,8 @@ type OnlineHandlers = {
   // the server doesn't want this connection, so it isn't opened again
   onStopped: (reason: ServerError | typeof REPLACED) => void;
 };
+
+export type NewGame = { side: ISides; seconds: number; computer?: Level };
 
 const TOKEN_KEY = "livechess-token";
 const MAX_RETRY_DELAY = 5000;
@@ -34,7 +36,7 @@ const getToken = (): string => {
 };
 
 // creates a game when there are options, otherwise joins the one in the address
-export const connect = (options: { side: ISides; seconds: number } | undefined, handlers: OnlineHandlers) => {
+export const connect = (options: NewGame | undefined, handlers: OnlineHandlers) => {
   const token = getToken();
   let socket: WebSocket;
   let retryDelay = 500;
